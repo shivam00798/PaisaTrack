@@ -1,0 +1,594 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101522">
+<title>PaisaTrack - Family Finance</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#101522;color:white;padding-bottom:85px}
+header{padding:20px;display:flex;justify-content:space-between;align-items:center;max-width:760px;margin:auto}
+.logo{font-size:25px;font-weight:bold}.logo span{color:#36d6a0}
+.profile{background:#253147;padding:12px;border-radius:50%}
+.container{padding:15px 20px;max-width:760px;margin:auto}
+.page{display:none}.page.active{display:block}
+.balance-card{background:linear-gradient(135deg,#176c60,#173f53);padding:25px;border-radius:22px;margin-bottom:22px}
+.balance-card small{color:#c7e8df}.balance{font-size:34px;font-weight:bold;margin:12px 0 22px}
+.balance-info{display:flex;justify-content:space-between;gap:10px}
+.balance-info small{display:block;margin-bottom:7px}
+.section-title{font-size:19px;margin:25px 0 15px}
+.summary,.members{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.box,.member,.transaction,.member-detail,.budget-card{background:#1b2536;padding:17px;border-radius:16px;margin-bottom:12px}
+.box small,.member p,.transaction small,.muted{color:#a8b3c5}
+.box h3{font-size:21px;margin-top:12px}
+.green{color:#36d6a0}.red{color:#ff7474}
+.avatar{width:38px;height:38px;border-radius:50%;background:#284b65;display:grid;place-items:center;margin-bottom:12px;font-weight:bold}
+.member p{font-size:12px;margin-top:7px}
+.transaction{display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+.transaction small{display:block;margin-top:6px}
+.transaction strong:last-child{white-space:nowrap}
+.bottom-nav{position:fixed;bottom:0;left:0;width:100%;background:#192233;display:flex;justify-content:space-around;padding:11px 2px;border-top:1px solid #2b3547;z-index:10}
+.bottom-nav button{background:none;border:0;color:#a8b3c5;font-size:11px;min-width:0;flex:1}
+.bottom-nav button.active{color:#36d6a0}
+.bottom-nav span{display:block;font-size:19px;margin-bottom:4px}
+button{cursor:pointer}
+.action{background:#36d6a0;color:#10221e;border:0;padding:13px 18px;border-radius:12px;font-weight:bold}
+.secondary{background:#29364a;color:white;border:0;padding:9px 12px;border-radius:8px;margin-top:9px}
+.delete{background:#632e3a;color:#ffaaaa}
+.form-box{background:#1b2536;padding:20px;border-radius:18px;margin-top:15px}
+input,select{width:100%;padding:14px;margin:9px 0 16px;background:#101a29;color:white;border:1px solid #354258;border-radius:10px;font-size:15px}
+label{font-size:13px;color:#bdc9d9}
+.type-buttons,.form-actions{display:flex;gap:10px;margin-bottom:18px}
+.type-buttons button{flex:1;padding:13px;border:1px solid #354258;background:#101a29;color:white;border-radius:10px}
+.type-buttons button.selected{background:#176c60;border-color:#36d6a0}
+.form-actions button{flex:1}
+.empty{text-align:center;padding:35px;color:#a8b3c5}
+.member-detail{margin-bottom:12px}
+.member-detail h3{margin-bottom:12px}
+.member-detail p{margin-top:8px;color:#a8b3c5;font-size:14px}
+.login-wrap{max-width:440px;margin:12vh auto;padding:20px}
+.login-card{background:#1b2536;padding:24px;border-radius:20px}
+.login-card h1{margin-bottom:8px}
+.muted{line-height:1.5}
+.error{color:#ff9b9b;font-size:13px;margin:8px 0;white-space:pre-wrap}
+.status{font-size:12px;color:#a8b3c5;margin-top:12px}
+button:disabled{opacity:.55}
+#appShell[hidden],#loginScreen[hidden]{display:none!important}
+.budget-top{display:flex;justify-content:space-between;gap:10px}
+.budget-numbers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.budget-numbers small{display:block;color:#a8b3c5;margin-bottom:5px}
+.progress{height:10px;background:#101a29;border-radius:20px;overflow:hidden;margin-top:16px}
+.progress-fill{height:100%;background:#36d6a0}
+.progress-fill.warning{background:#f0b44d}
+.progress-fill.danger{background:#ff7474}
+.budget-message{font-size:12px;color:#a8b3c5;margin-top:10px}
+.budget-editor{border-top:1px solid #354258;margin-top:15px;padding-top:12px}
+.budget-editor button{width:100%}
+@media(min-width:700px){.container{padding-top:20px}}
+</style>
+</head>
+<body>
+
+<section id="loginScreen">
+<div class="login-wrap">
+<div class="logo" style="margin-bottom:22px">Paisa<span>Track</span></div>
+<div class="login-card">
+<h1>Welcome back</h1>
+<p class="muted">Sign in to your Surnar Family account.</p>
+<form id="loginForm" style="margin-top:20px">
+<label>Email</label>
+<input id="loginEmail" type="email" autocomplete="username" placeholder="Enter your email" required>
+<label>Password</label>
+<input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" required>
+<button class="action" id="loginButton" type="submit" style="width:100%">Login</button>
+<p id="loginError" class="error"></p>
+</form>
+<p class="status">Your session stays signed in until you log out.</p>
+</div>
+</div>
+</section>
+
+<div id="appShell" hidden>
+<header>
+<div class="logo">Paisa<span>Track</span></div>
+<div class="profile" id="profileIcon">S</div>
+</header>
+
+<div class="container">
+
+<section id="home" class="page active">
+<div class="balance-card">
+<small>Total Family Balance</small>
+<div class="balance" id="balance">₹0</div>
+<div class="balance-info">
+<div><small>Total Income</small><strong id="income">₹0</strong></div>
+<div><small>Total Expense</small><strong id="expense">₹0</strong></div>
+</div>
+</div>
+<h2 class="section-title">Overview</h2>
+<div class="summary">
+<div class="box"><small>Family Income</small><h3 class="green" id="homeIncome">₹0</h3></div>
+<div class="box"><small>Family Expense</small><h3 class="red" id="homeExpense">₹0</h3></div>
+</div>
+<h2 class="section-title">Family Members</h2>
+<div class="members" id="homeMembers"></div>
+<h2 class="section-title">Recent Transactions</h2>
+<div id="recent"></div>
+</section>
+
+<section id="activity" class="page">
+<h2 class="section-title">Transaction History</h2>
+<div id="allTransactions"></div>
+</section>
+
+<section id="add" class="page">
+<h2 class="section-title" id="formHeading">Add Transaction</h2>
+<div class="form-box">
+<div class="type-buttons">
+<button id="incomeBtn" class="selected" type="button" onclick="setType('income')">+ Income</button>
+<button id="expenseBtn" type="button" onclick="setType('expense')">− Expense</button>
+</div>
+<form id="transactionForm">
+<label>Amount (₹)</label>
+<input type="number" id="amount" min="0.01" step="0.01" required>
+<label>Category</label>
+<select id="category">
+<option>Salary</option><option>Business</option><option>Food</option>
+<option>Shopping</option><option>Travel</option><option>Bills</option>
+<option>Education</option><option>Medical</option><option>Other</option>
+</select>
+<label>Member</label>
+<input id="memberName" type="text" readonly>
+<label>Description</label>
+<input id="description" type="text" maxlength="100" placeholder="What was this for?">
+<label>Date</label>
+<input type="date" id="date" required>
+<div class="form-actions">
+<button class="action" type="submit" id="saveButton">Save Transaction</button>
+<button class="secondary" type="button" id="cancelEdit" style="display:none" onclick="cancelEdit()">Cancel</button>
+</div>
+<p id="formError" class="error"></p>
+</form>
+</div>
+</section>
+
+<section id="budget" class="page">
+<h2 class="section-title">Monthly Budgets</h2>
+<p class="muted">See everyone's monthly budget and spending.</p>
+<div class="form-box">
+<label for="budgetMonth">Select month</label>
+<input type="month" id="budgetMonth">
+</div>
+<h2 class="section-title">Family Budget Overview</h2>
+<div id="budgetList"><div class="empty">Loading budgets...</div></div>
+<p id="budgetError" class="error"></p>
+</section>
+
+<section id="family" class="page">
+<h2 class="section-title">Our Family</h2>
+<div id="familyMembers"></div>
+</section>
+
+<section id="more" class="page">
+<h2 class="section-title">Settings</h2>
+<div class="box">
+<h3>PaisaTrack</h3>
+<p class="muted" style="margin-top:10px">Family Finance Manager</p>
+<p style="margin-top:15px">Version 2.3 · Cloud sync · Monthly budgets</p>
+<p class="status" id="accountInfo"></p>
+</div>
+<h2 class="section-title">Account</h2>
+<div class="box">
+<button class="secondary delete" onclick="logout()">Log out</button>
+</div>
+</section>
+
+</div>
+
+<nav class="bottom-nav">
+<button class="active" onclick="showPage('home',this)"><span>⌂</span>Home</button>
+<button onclick="showPage('activity',this)"><span>↕</span>Activity</button>
+<button onclick="openAdd(this)"><span>＋</span>Add</button>
+<button onclick="showPage('budget',this)"><span>₹</span>Budget</button>
+<button onclick="showPage('family',this)"><span>♙</span>Family</button>
+<button onclick="showPage('more',this)"><span>☰</span>More</button>
+</nav>
+</div>
+
+<script>
+"use strict";
+
+const SUPABASE_URL="https://njenlukwnzsouikiphdl.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_LpueAbVj3oaY1SwqY51Ejw_1xtm0pim";
+const MAIN_ADMIN_ID="ed591af7-e23c-4ab5-a656-0ed0c0501819";
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
+
+let currentUser=null,currentMember=null,familyId=null;
+let members=[],transactions=[],budgets=[],type="income",editingId=null;
+let realtimeChannel=null,refreshTimer=null;
+
+const $=id=>document.getElementById(id);
+
+function todayDate(){
+const d=new Date(),offset=d.getTimezoneOffset()*60000;
+return new Date(d.getTime()-offset).toISOString().split("T")[0];
+}
+function currentMonth(){return todayDate().slice(0,7)}
+function money(n){return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2})}
+function escapeHTML(v){
+return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function totals(list){
+const inc=list.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0);
+const exp=list.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0);
+return {inc,exp,balance:inc-exp};
+}
+function memberName(uid){return members.find(m=>m.user_id===uid)?.display_name||"Family member"}
+function isAdmin(){return !!currentUser&&currentUser.id===MAIN_ADMIN_ID&&currentMember?.role==="admin"}
+function canManage(t){return isAdmin()||t.member_id===currentUser?.id}
+function canEditBudget(uid){return isAdmin()||uid===currentUser?.id}
+function showError(id,msg){$(id).textContent=msg||""}
+function setLoggedIn(yes){$("loginScreen").hidden=yes;$("appShell").hidden=!yes}
+
+function showPage(id,button){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+$(id).classList.add("active");
+document.querySelectorAll(".bottom-nav button").forEach(b=>b.classList.remove("active"));
+if(button)button.classList.add("active");
+if(id==="budget")renderBudgets();
+}
+function openAdd(button){
+cancelEdit();
+showPage("add",button);
+}
+function setType(value){
+type=value;
+$("incomeBtn").classList.toggle("selected",value==="income");
+$("expenseBtn").classList.toggle("selected",value==="expense");
+}
+
+async function loadFamilyData(){
+const mr=await db.from("family_members")
+.select("family_id,user_id,display_name,role,status")
+.eq("user_id",currentUser.id).eq("status","approved").single();
+
+if(mr.error)throw new Error("Family membership error: "+mr.error.message);
+currentMember=mr.data;
+familyId=currentMember.family_id;
+
+const all=await db.from("family_members")
+.select("user_id,display_name,role,status")
+.eq("family_id",familyId).eq("status","approved");
+
+if(all.error)throw new Error("Could not load family members: "+all.error.message);
+members=all.data||[];
+
+if(currentUser.id===MAIN_ADMIN_ID&&currentMember.role!=="admin"){
+throw new Error("Your account is not set as Main Admin in the database.");
+}
+
+await loadTransactions();
+await loadBudgets();
+
+$("profileIcon").textContent=(currentMember.display_name||"U").charAt(0).toUpperCase();
+$("memberName").value=currentMember.display_name;
+$("accountInfo").textContent=currentMember.display_name+" · "+(isAdmin()?"Main Admin":"Member")+" · "+currentUser.email;
+
+startRealtime();
+render();
+}
+
+async function loadTransactions(){
+if(!familyId)return;
+const result=await db.from("transactions").select("*")
+.eq("family_id",familyId)
+.order("transaction_date",{ascending:false})
+.order("created_at",{ascending:false});
+if(result.error)throw new Error("Transaction loading error: "+result.error.message);
+transactions=result.data||[];
+render();
+renderBudgets();
+}
+
+async function loadBudgets(){
+if(!familyId)return;
+const result=await db.from("budgets")
+.select("id,family_id,member_id,month,limit_amount")
+.eq("family_id",familyId);
+if(result.error)throw new Error("Budget loading error: "+result.error.message);
+budgets=result.data||[];
+renderBudgets();
+}
+
+function startRealtime(){
+if(realtimeChannel)db.removeChannel(realtimeChannel);
+realtimeChannel=db.channel("paisa-family-"+familyId)
+.on("postgres_changes",{event:"*",schema:"public",table:"transactions",filter:"family_id=eq."+familyId},()=>loadTransactions().catch(console.error))
+.on("postgres_changes",{event:"*",schema:"public",table:"budgets",filter:"family_id=eq."+familyId},()=>loadBudgets().catch(console.error))
+.subscribe();
+
+if(refreshTimer)clearInterval(refreshTimer);
+refreshTimer=setInterval(()=>{
+if(currentUser){
+loadTransactions().catch(console.error);
+loadBudgets().catch(console.error);
+}
+},20000);
+}
+
+async function login(email,password){
+const result=await db.auth.signInWithPassword({email,password});
+if(result.error)throw result.error;
+currentUser=result.data.user;
+await loadFamilyData();
+setLoggedIn(true);
+}
+
+$("loginForm").addEventListener("submit",async e=>{
+e.preventDefault();
+const button=$("loginButton");
+button.disabled=true;
+button.textContent="Logging in...";
+showError("loginError","");
+try{
+await login($("loginEmail").value.trim(),$("loginPassword").value);
+}catch(err){
+showError("loginError",err.message||"Login failed. Please try again.");
+console.error(err);
+if(currentUser){
+await db.auth.signOut();
+currentUser=null;currentMember=null;familyId=null;
+}
+}finally{
+button.disabled=false;
+button.textContent="Login";
+}
+});
+
+async function restoreSession(){
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+if(!data.session){setLoggedIn(false);return}
+currentUser=data.session.user;
+try{
+await loadFamilyData();
+setLoggedIn(true);
+}catch(err){
+showError("loginError",err.message||"Could not load your family account.");
+setLoggedIn(false);
+}
+}
+
+db.auth.onAuthStateChange(event=>{
+if(event==="SIGNED_OUT"){
+currentUser=null;currentMember=null;familyId=null;
+members=[];transactions=[];budgets=[];
+if(realtimeChannel)db.removeChannel(realtimeChannel);
+if(refreshTimer)clearInterval(refreshTimer);
+setLoggedIn(false);
+}
+});
+
+async function logout(){
+if(!confirm("Log out from this device?"))return;
+const {error}=await db.auth.signOut();
+if(error)alert(error.message);
+}
+
+function render(){
+if(!currentUser)return;
+const total=totals(transactions);
+$("balance").textContent=money(total.balance);
+$("income").textContent=money(total.inc);
+$("expense").textContent=money(total.exp);
+$("homeIncome").textContent=money(total.inc);
+$("homeExpense").textContent=money(total.exp);
+
+let memberHTML="",familyHTML="";
+members.forEach(m=>{
+const mt=totals(transactions.filter(t=>t.member_id===m.user_id));
+memberHTML+=`<div class="member">
+<div class="avatar">${escapeHTML((m.display_name||"?")[0])}</div>
+<strong>${escapeHTML(m.display_name)}</strong>${m.role==="admin"?" · Admin":""}
+<p>Income: ${money(mt.inc)}</p><p>Expense: ${money(mt.exp)}</p><p>Balance: ${money(mt.balance)}</p>
+</div>`;
+familyHTML+=`<div class="member-detail">
+<h3>${escapeHTML(m.display_name)}${m.role==="admin"?" · Main Admin":""}</h3>
+<p>Income: <span class="green">${money(mt.inc)}</span></p>
+<p>Expense: <span class="red">${money(mt.exp)}</span></p>
+<p>Balance: ${money(mt.balance)}</p>
+</div>`;
+});
+$("homeMembers").innerHTML=memberHTML||'<div class="empty">No family members found</div>';
+$("familyMembers").innerHTML=familyHTML||'<div class="empty">No family members found</div>';
+
+const sorted=[...transactions].sort((a,b)=>
+(b.transaction_date||"").localeCompare(a.transaction_date||"")||
+(b.created_at||"").localeCompare(a.created_at||"")
+);
+
+function transactionHTML(t){
+const controls=canManage(t)?`
+<button class="secondary" onclick="editTransaction('${t.id}')">Edit</button>
+<button class="secondary delete" onclick="deleteTransaction('${t.id}')">Delete</button>`
+:'<small>View only</small>';
+return `<div class="transaction">
+<div style="min-width:0">
+<strong>${escapeHTML(t.note||t.category)}</strong>
+<small>${escapeHTML(memberName(t.member_id))} · ${escapeHTML(t.transaction_date)}</small>
+<small>${escapeHTML(t.category)}</small>${controls}
+</div>
+<strong class="${t.type==="income"?"green":"red"}">${t.type==="income"?"+":"-"}${money(t.amount)}</strong>
+</div>`;
+}
+$("recent").innerHTML=sorted.slice(0,3).map(transactionHTML).join("")||'<div class="empty">No transactions yet</div>';
+$("allTransactions").innerHTML=sorted.map(transactionHTML).join("")||'<div class="empty">No transactions yet</div>';
+}
+
+function renderBudgets(){
+const container=$("budgetList");
+if(!container)return;
+if(!familyId||!currentUser){
+container.innerHTML='<div class="empty">Please log in first.</div>';return;
+}
+const selectedMonth=$("budgetMonth").value||currentMonth();
+const start=selectedMonth+"-01";
+const next=new Date(Number(selectedMonth.slice(0,4)),Number(selectedMonth.slice(5,7)),1);
+const end=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-01";
+
+let html="";
+members.forEach(m=>{
+const record=budgets.find(b=>b.member_id===m.user_id&&String(b.month).slice(0,10)===start);
+const limit=Number(record?.limit_amount||0);
+const expenses=transactions.filter(t=>t.member_id===m.user_id&&t.type==="expense"&&t.transaction_date>=start&&t.transaction_date<end);
+const spent=expenses.reduce((s,t)=>s+Number(t.amount),0);
+const remaining=limit-spent;
+const percent=limit>0?spent/limit*100:0;
+const width=Math.min(100,Math.max(0,percent));
+const status=percent>=100?"danger":percent>=80?"warning":"";
+let message=limit===0?"No budget set for this month.":percent>=100?"Budget exceeded!":percent>=80?"Warning: 80% of budget used.":"You are within your monthly budget.";
+
+html+=`<div class="budget-card">
+<div class="budget-top"><strong>${escapeHTML(m.display_name)}${m.role==="admin"?" · Admin":""}</strong><span class="muted">${limit>0?Math.round(percent)+"% used":"Not set"}</span></div>
+<div class="budget-numbers">
+<div><small>Monthly budget</small><strong>${money(limit)}</strong></div>
+<div><small>Spent this month</small><strong class="red">${money(spent)}</strong></div>
+<div><small>Remaining</small><strong class="${remaining<0?"red":"green"}">${money(remaining)}</strong></div>
+<div><small>Transactions</small><strong>${expenses.length}</strong></div>
+</div>
+<div class="progress"><div class="progress-fill ${status}" style="width:${width}%"></div></div>
+<p class="budget-message">${message}</p>
+${canEditBudget(m.user_id)?`
+<div class="budget-editor">
+<label>Set monthly budget for ${escapeHTML(m.display_name)} (₹)</label>
+<input type="number" min="0" step="0.01" id="budget-input-${m.user_id}" value="${limit||""}" placeholder="Enter budget amount">
+<button class="action" type="button" onclick="saveBudget('${m.user_id}')">Save Budget</button>
+</div>`:""}
+</div>`;
+});
+container.innerHTML=html||'<div class="empty">No family members found.</div>';
+}
+
+async function saveBudget(uid){
+showError("budgetError","");
+const input=$("budget-input-"+uid);
+const amount=Number(input.value);
+if(!input.value||!Number.isFinite(amount)||amount<=0){
+showError("budgetError","Please enter a valid budget amount.");return;
+}
+const month=($("budgetMonth").value||currentMonth())+"-01";
+const existing=budgets.find(b=>b.member_id===uid&&String(b.month).slice(0,10)===month);
+let result;
+if(existing){
+result=await db.from("budgets").update({limit_amount:amount}).eq("id",existing.id);
+}else{
+result=await db.from("budgets").insert({
+family_id:familyId,member_id:uid,month:month,limit_amount:amount
+});
+}
+if(result.error){
+showError("budgetError","Could not save budget: "+result.error.message);return;
+}
+await loadBudgets();
+showError("budgetError","Budget saved successfully.");
+}
+
+function cancelEdit(){
+editingId=null;
+$("transactionForm").reset();
+$("date").value=todayDate();
+$("memberName").value=currentMember?.display_name||"";
+$("formHeading").textContent="Add Transaction";
+$("saveButton").textContent="Save Transaction";
+$("cancelEdit").style.display="none";
+showError("formError","");
+setType("income");
+}
+
+function editTransaction(id){
+const t=transactions.find(x=>x.id===id);
+if(!t||!canManage(t))return;
+editingId=id;
+setType(t.type);
+$("amount").value=t.amount;
+$("category").value=t.category;
+$("description").value=t.note||"";
+$("date").value=t.transaction_date;
+$("formHeading").textContent="Edit Transaction";
+$("saveButton").textContent="Update Transaction";
+$("cancelEdit").style.display="block";
+showError("formError","");
+showPage("add",document.querySelectorAll(".bottom-nav button")[2]);
+}
+
+async function deleteTransaction(id){
+const t=transactions.find(x=>x.id===id);
+if(!t||!canManage(t))return;
+if(!confirm("Delete this transaction?"))return;
+const {error}=await db.from("transactions").delete().eq("id",id);
+if(error){alert("Delete failed: "+error.message);return}
+await loadTransactions();
+}
+
+$("transactionForm").addEventListener("submit",async e=>{
+e.preventDefault();
+showError("formError","");
+const button=$("saveButton");
+button.disabled=true;
+button.textContent=editingId?"Updating...":"Saving...";
+try{
+const amount=Number($("amount").value);
+if(!Number.isFinite(amount)||amount<=0)throw new Error("Enter a valid amount.");
+
+const payload={
+type:type,
+amount:amount,
+category:$("category").value,
+note:$("description").value.trim(),
+transaction_date:$("date").value
+};
+let result;
+if(editingId){
+const old=transactions.find(t=>t.id===editingId);
+if(!old||!canManage(old))throw new Error("You cannot edit this transaction.");
+result=await db.from("transactions").update(payload).eq("id",editingId);
+}else{
+payload.family_id=familyId;
+payload.member_id=currentUser.id;
+result=await db.from("transactions").insert(payload);
+}
+if(result.error)throw result.error;
+cancelEdit();
+await loadTransactions();
+showPage("activity",document.querySelectorAll(".bottom-nav button")[1]);
+}catch(err){
+showError("formError",err.message||"Something went wrong.");
+}finally{
+button.disabled=false;
+button.textContent=editingId?"Update Transaction":"Save Transaction";
+}
+});
+
+$("budgetMonth").value=currentMonth();
+$("budgetMonth").addEventListener("change",renderBudgets);
+$("date").value=todayDate();
+
+if(!window.supabase){
+showError("loginError","Supabase library could not load. Check your internet connection.");
+}else{
+restoreSession().catch(err=>{
+console.error(err);
+showError("loginError",err.message||"Could not restore session.");
+});
+}
+</script>
+</body>
+</html>
+
+
